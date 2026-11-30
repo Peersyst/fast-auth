@@ -644,9 +644,9 @@ importers:
       helmet:
         specifier: ^6.0.1
         version: 6.2.0
-      jwt-decode:
-        specifier: ^4.0.0
-        version: 4.0.0
+      jose:
+        specifier: ^5.10.0
+        version: 5.10.0
       morgan:
         specifier: ^1.10.0
         version: 1.10.1
