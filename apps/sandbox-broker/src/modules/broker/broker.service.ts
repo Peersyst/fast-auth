@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createHash, randomBytes } from "crypto";
 import { Auth0Config } from "../../config/auth0.config";
@@ -11,12 +11,28 @@ export interface Flow {
     redirectUri: string;
     state: string;
     responseMode: "query" | "web_message";
+    /** Whether the sign-in started on the redirect URI's own site, the only site the broker sends a user to with an error. */
+    fromDapp: boolean;
     codeChallenge: string;
     /** The broker's own PKCE verifier. Its client has no secret, so this is what redeems Auth0's code. */
     verifier: string;
 }
 
 const TTL_MS = 10 * 60 * 1000;
+// The user waits on the callback page for Auth0's answer.
+const AUTH0_TIMEOUT_MS = 10_000;
+
+/** How to answer a dApp's sign-in, and with what. */
+export interface Answer {
+    flow: Pick<Flow, "redirectUri" | "state" | "responseMode" | "fromDapp">;
+    params: Record<string, string>;
+}
+
+/** A value kept until it is taken or its timer expires it. */
+interface Kept<T> {
+    value: T;
+    timer: NodeJS.Timeout;
+}
 
 /**
  * Derives a PKCE S256 challenge.
@@ -31,10 +47,11 @@ const s256 = (verifier: string): string => createHash("sha256").update(verifier)
  */
 @Injectable()
 export class BrokerService {
+    private readonly logger = new Logger(BrokerService.name);
     private readonly auth0: Auth0Config;
     private readonly callbackUrl: string;
-    private readonly flows = new Map<string, Flow>();
-    private readonly codes = new Map<string, { flow: Flow; tokens: unknown }>();
+    private readonly flows = new Map<string, Kept<Flow>>();
+    private readonly codes = new Map<string, Kept<{ flow: Flow; tokens: unknown }>>();
 
     constructor(config: ConfigService) {
         this.auth0 = config.getOrThrow<Auth0Config>("auth0");
@@ -44,16 +61,18 @@ export class BrokerService {
     /**
      * Starts a dApp's sign-in with Auth0, on the broker's client and callback.
      * @param request The dApp's authorize request.
+     * @param fromDapp Whether the user comes from the redirect URI's own site.
      * @returns The Auth0 URL to send the user to.
      */
-    authorizeUrl(request: AuthorizeRequest): string {
+    authorizeUrl(request: AuthorizeRequest, fromDapp: boolean): string {
         if (request.client_id !== this.auth0.clientId) throw new BadRequestException("Unknown client_id");
-        const { client_id, redirect_uri, state, code_challenge, response_mode, ...forward } = request;
+        const { client_id, redirect_uri, state, code_challenge, response_mode, prompt: _, ...forward } = request;
         const verifier = randomBytes(32).toString("base64url");
         const flow: Flow = {
             redirectUri: redirect_uri,
             state,
             responseMode: response_mode ?? "query",
+            fromDapp,
             codeChallenge: code_challenge,
             verifier,
         };
@@ -73,29 +92,56 @@ export class BrokerService {
     }
 
     /**
+     * Answers a sign-in that asks to show the user nothing, which auth0-spa-js sends from a hidden iframe to renew tokens.
+     * The broker shows the login screen to every sign-in that only identifies the user, so it cannot succeed, and keeping
+     * it would only hold a place for 10 minutes.
+     * @param request The dApp's authorize request.
+     * @param fromDapp Whether the user comes from the redirect URI's own site.
+     * @returns That the user has to sign in.
+     */
+    answerSilently(request: AuthorizeRequest, fromDapp: boolean): Answer {
+        return {
+            flow: {
+                redirectUri: request.redirect_uri,
+                state: request.state,
+                responseMode: request.response_mode ?? "query",
+                fromDapp,
+            },
+            params: { error: "login_required", error_description: "Login required" },
+        };
+    }
+
+    /**
      * Finishes a sign-in when Auth0 sends the user back, redeeming Auth0's code with the broker's PKCE verifier.
      * @param request Auth0's callback.
-     * @returns The sign-in, and what to send its dApp: a code of the broker's, or Auth0's error.
+     * @returns The sign-in, and what to send its dApp: a code of the broker's, or an error.
      */
     async finish(request: CallbackRequest): Promise<{ flow: Flow; params: Record<string, string> }> {
         const flow = this.take(this.flows, request.state);
-        if (!flow) throw new BadRequestException("This sign-in has expired. Go back to the app and try again.");
+        if (!flow) throw new BadRequestException("This sign-in has expired.");
         if (!request.code) {
             return { flow, params: { error: request.error ?? "server_error", error_description: request.error_description ?? "" } };
         }
-        const response = await fetch(`https://${this.auth0.domain}/oauth/token`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-                grant_type: "authorization_code",
-                client_id: this.auth0.clientId,
-                code: request.code,
-                code_verifier: flow.verifier,
-                redirect_uri: this.callbackUrl,
-            }),
-        });
-        if (!response.ok) return { flow, params: { error: "server_error", error_description: "Auth0 refused the code" } };
-        return { flow, params: { code: this.keep(this.codes, { flow, tokens: await response.json() }) } };
+        try {
+            const response = await fetch(`https://${this.auth0.domain}/oauth/token`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    grant_type: "authorization_code",
+                    client_id: this.auth0.clientId,
+                    code: request.code,
+                    code_verifier: flow.verifier,
+                    redirect_uri: this.callbackUrl,
+                }),
+                signal: AbortSignal.timeout(AUTH0_TIMEOUT_MS),
+            });
+            if (!response.ok) throw new Error(`${response.status} ${await response.text()}`);
+            return { flow, params: { code: this.keep(this.codes, { flow, tokens: await response.json() }) } };
+        } catch (error) {
+            // The sign-in is already taken, so the dApp can only learn of the failure from this answer.
+            this.logger.error(`Auth0 could not redeem the code: ${String(error)}`);
+            return { flow, params: { error: "server_error", error_description: "Auth0 could not redeem the code" } };
+        }
     }
 
     /**
@@ -117,10 +163,10 @@ export class BrokerService {
      * @param value The value.
      * @returns The key.
      */
-    private keep<T>(map: Map<string, T>, value: T): string {
+    private keep<T>(map: Map<string, Kept<T>>, value: T): string {
         const key = randomBytes(32).toString("base64url");
-        map.set(key, value);
-        setTimeout(() => map.delete(key), TTL_MS).unref();
+        const timer = setTimeout(() => map.delete(key), TTL_MS).unref();
+        map.set(key, { value, timer });
         return key;
     }
 
@@ -130,9 +176,12 @@ export class BrokerService {
      * @param key The key.
      * @returns The value, if there was one.
      */
-    private take<T>(map: Map<string, T>, key: string): T | undefined {
-        const value = map.get(key);
+    private take<T>(map: Map<string, Kept<T>>, key: string): T | undefined {
+        const kept = map.get(key);
+        if (!kept) return undefined;
         map.delete(key);
-        return value;
+        // Left running, the timer would hold the key for TTL_MS, and a loop of started and ended sign-ins would pile them up.
+        clearTimeout(kept.timer);
+        return kept.value;
     }
 }
