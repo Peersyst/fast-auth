@@ -4,8 +4,9 @@ import { SyncedFields } from "@shared/modules/dapp";
 export type DappClient = SyncedFields & { dappId: string };
 
 export interface IAuth0ProvisionerService {
-    /** Can create the client even when it throws. */
+    /** Can create the client even when it throws. Copies the template's connections and user grants to it. */
     create(client: DappClient): Promise<string>;
+    /** Writes the dApp's fields, resyncs the template's connections and creates the template's user grants the client lacks. */
     update(clientId: string, client: DappClient): Promise<void>;
 }
 
