@@ -5,7 +5,7 @@ export interface Auth0Config {
     domain: string;
     /** Every client of a tenant can sign for its accounts, so the open sandbox must never run on this one. */
     productionDomain: string;
-    /** The broker's client, a public one like every other: no secret, and the broker as its only callback. */
+    /** The broker's client, the examples' shared one: public, with no secret, and the broker among its callbacks. */
     clientId: string;
 }
 
