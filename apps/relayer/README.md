@@ -26,6 +26,10 @@
 
 [Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
 
+## Token verification
+
+Before paying gas for `sign-tx` or `sign-delegate-tx`, the relayer verifies `verify_payload` against the keys the issuer publishes at `<NEAR_ISSUER>/.well-known/jwks.json`: its signature, its expiry and its issuer. It also requires the token's `fatxn` to be exactly the request's `sign_payload`, as the guard does on chain.
+
 ## Installation
 
 ```bash
