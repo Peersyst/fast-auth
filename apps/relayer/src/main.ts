@@ -8,6 +8,7 @@ import * as winston from "winston";
 import { AppModule } from "./app.module";
 import * as packageJson from "../package.json";
 import { ConfigService } from "@nestjs/config";
+import { API_PREFIX, enableSigningRouteCors } from "./cors";
 
 /**
  * Bootstraps the application.
@@ -35,10 +36,13 @@ async function bootstrap(): Promise<void> {
     app.useLogger(logger);
     app.use(helmet());
     app.use(morgan("tiny"));
-    app.setGlobalPrefix("api");
+    app.setGlobalPrefix(API_PREFIX);
 
+    // Off in production, where only the signing route allows cross-origin calls, for the NEAR Connect sandbox.
     if (configService.get("server.enableCors")) {
         app.enableCors();
+    } else {
+        enableSigningRouteCors(app);
     }
     const options = new DocumentBuilder()
         .setTitle(packageJson.name)
