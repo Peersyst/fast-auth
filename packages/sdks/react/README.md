@@ -35,11 +35,6 @@ const connection = new Connection({
   provider: { type: 'JsonRpcProvider', args: { url: 'https://rpc.testnet.near.org' } },
 });
 
-const clientOptions = {
-  mpcContractId: 'v1.signer-prod.testnet',
-  fastAuthContractId: 'fastauth.testnet',
-};
-
 function App() {
   const providerConfig = {
     provider: new YourAuthProvider({
@@ -51,7 +46,8 @@ function App() {
     <FastAuthProvider
       providerConfig={providerConfig}
       connection={connection}
-      clientOptions={clientOptions}
+      network="testnet"
+      relayerUrl="https://your-relayer.example.com/api/relayer/fast-auth"
     >
       <YourApp />
     </FastAuthProvider>
@@ -82,13 +78,18 @@ function App() {
     <FastAuthProvider
       providerConfig={providerConfig}
       connection={connection}
-      clientOptions={clientOptions}
+      network="testnet"
+      relayerUrl="https://your-relayer.example.com/api/relayer/fast-auth"
     >
       <YourApp />
     </FastAuthProvider>
   );
 }
 ```
+
+### Sign on mainnet, send on testnet
+
+Pass a testnet `accountConnection` to derive keys and sign on mainnet while sending transactions on testnet. See [Sign on mainnet, send on testnet](https://docs.auth.near.org/sdks/react-sdk#sign-on-mainnet-send-on-testnet).
 
 ## Hooks
 
@@ -203,7 +204,7 @@ function PublicKeyDisplay() {
 To create a custom auth provider, implement the `IFastAuthProvider` interface:
 
 ```typescript
-import { IFastAuthProvider } from '@fast-auth/react';
+import { IFastAuthProvider, SignatureRequest } from '@fast-auth/react';
 
 export class MyCustomProvider implements IFastAuthProvider {
   async isLoggedIn(): Promise<boolean> {
@@ -230,8 +231,8 @@ export class MyCustomProvider implements IFastAuthProvider {
     // Request delegate action signature
   }
 
-  async getSignatureRequest(): Promise<SignatureRequest> {
-    // Get signature request
+  async getSignatureRequest(): Promise<{ signatureRequest: SignatureRequest }> {
+    // Return the signature request the user approved
   }
 }
 ```
@@ -261,8 +262,10 @@ function MyComponent() {
 | Prop              | Type                              | Required | Description                                      |
 |-------------------|-----------------------------------|----------|--------------------------------------------------|
 | `providerConfig`  | `FastAuthProviderConfig`          | Yes      | Provider configuration                           |
-| `connection`      | `Connection`                      | Yes      | NEAR connection instance                         |
-| `clientOptions`   | `FastAuthClientOptions`           | Yes      | FastAuth client options                          |
+| `connection`      | `Connection`                      | Yes      | NEAR connection to the network that signs        |
+| `network`         | `"mainnet" \| "testnet"`          | Yes      | The network that signs; selects the contracts    |
+| `relayerUrl`      | `string`                          | Yes      | Base URL of a fast-auth relayer on `network`     |
+| `accountConnection` | `Connection`                    | No       | NEAR connection to the account's network; defaults to `connection` |
 
 ### FastAuthProviderConfig
 

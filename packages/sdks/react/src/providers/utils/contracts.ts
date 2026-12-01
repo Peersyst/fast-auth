@@ -15,7 +15,7 @@ export function getContractsFromNetwork(network: FastAuthClientNetwork): FastAut
         case "testnet":
             return {
                 mpcContractId: "v1.signer-prod.testnet",
-                fastAuthContractId: "fast-auth-beta-001.testnet",
+                fastAuthContractId: "fast-auth.testnet",
             };
     }
 }

@@ -3,9 +3,10 @@
     "compilerOptions": {
         "outDir": "./dist",
         "declaration": true,
-        "sourceMap": true
+        "sourceMap": true,
+        "paths": { "@fast-auth-near/javascript-provider": ["../../providers/javascript/src/index.ts"] }
     },
     "include": ["*/**/*.ts", "*/**/*.tsx"],
-    "exclude": ["dist", "jest.config.ts"]
+    "exclude": ["dist", "jest.config.js"]
 }
  

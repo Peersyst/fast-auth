@@ -12,6 +12,7 @@ export class FastAuthClient<P extends IFastAuthProvider = IFastAuthProvider> {
         provider: P,
         private readonly connection: Connection,
         private readonly options: FastAuthClientOptions,
+        private readonly accountConnection?: Connection,
     ) {
         this.provider = provider;
     }
@@ -44,7 +45,7 @@ export class FastAuthClient<P extends IFastAuthProvider = IFastAuthProvider> {
         if (!isLoggedIn) {
             throw new FastAuthClientError(FastAuthClientErrorCodes.USER_NOT_LOGGED_IN);
         }
-        const signer = new FastAuthSigner<P>(this.provider, this.connection, this.options);
+        const signer = new FastAuthSigner<P>(this.provider, this.connection, this.options, this.accountConnection);
         await signer.init();
         return signer;
     }

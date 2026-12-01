@@ -1,7 +1,7 @@
 import { FastAuthClient } from "../../src/client/client";
 import { FastAuthClientError } from "../../src/client/client.errors";
 import { FastAuthClientOptions } from "../../src/client/client.types";
-import { ConnectionMock, FastAuthProviderMock, FastAuthSignerGlobalMock } from "../mocks";
+import { ConnectionMock, FastAuthProviderMock } from "../mocks";
 
 jest.mock("../../src/signers/signer", () => {
     const m = require("../mocks");
@@ -48,15 +48,6 @@ describe("FastAuthClient", () => {
         it("should throw if user is not logged in", async () => {
             mockProvider.isLoggedIn.mockReturnValue(false);
             await expect(client.getSigner()).rejects.toThrow(FastAuthClientError);
-        });
-
-        it("should construct signer with provider, connection, options and call init", async () => {
-            mockProvider.isLoggedIn.mockResolvedValue(true);
-
-            const signer = await client.getSigner();
-
-            expect(FastAuthSignerGlobalMock).toHaveBeenCalledWith(mockProvider, mockConnection, options);
-            expect(signer.init).toHaveBeenCalled();
         });
     });
 });

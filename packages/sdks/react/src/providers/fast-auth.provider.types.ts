@@ -43,12 +43,23 @@ export type FastAuthProviderProps<P extends IFastAuthProvider = IFastAuthProvide
     providerConfig: FastAuthProviderConfig<P>;
 
     /**
-     * NEAR connection instance
+     * NEAR connection to the network that signs. The MPC key is derived here.
      */
     connection: Connection;
 
     /**
-     * FastAuth client network
+     * The network that signs. Selects the NEAR Auth and MPC contracts.
      */
     network: FastAuthClientNetwork;
+
+    /**
+     * Base URL of a relayer on `network`, e.g. `https://relayer.example.com/api/relayer/fast-auth`.
+     */
+    relayerUrl: string;
+
+    /**
+     * NEAR connection to the network the user's account lives on, where signed transactions are sent.
+     * Defaults to `connection`.
+     */
+    accountConnection?: Connection;
 }>;

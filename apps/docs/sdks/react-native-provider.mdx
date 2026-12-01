@@ -138,6 +138,7 @@ export default function App() {
       providerConfig={providerConfig}
       connection={connection}
       network="testnet"
+      relayerUrl="https://your-relayer.example.com/api/relayer/fast-auth"
     >
       <YourApp />
     </FastAuthProvider>
@@ -161,7 +162,7 @@ export default function App() {
 | `getPath()` | Return the NEAR Auth path derived from the session subject. |
 | `requestTransactionSignature({ transaction })` | Open an authorization flow to approve signing a transaction. |
 | `requestDelegateActionSignature({ delegateAction })` | Open an authorization flow to approve signing a delegate action. |
-| `getSignatureRequest()` | Consume the one-shot signing credentials into a `SignatureRequest`. |
+| `getSignatureRequest()` | Consume the one-shot signing credentials into `{ user, signatureRequest }`. |
 
 ### `login`
 

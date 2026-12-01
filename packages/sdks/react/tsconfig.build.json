@@ -1,4 +1,4 @@
 {
     "extends": "./tsconfig.json",
-    "exclude": ["dist", "test", "jest.config.ts"]
+    "exclude": ["dist", "test", "jest.config.js"]
 }

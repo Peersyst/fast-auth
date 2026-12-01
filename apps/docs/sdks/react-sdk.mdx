@@ -44,7 +44,7 @@ Then add the web auth provider (`@fast-auth-near/javascript-provider`) or the mo
 
 ## `<FastAuthProvider>`
 
-Wrap your app once, near the root. The provider constructs a `FastAuthClient` from your auth provider, NEAR connection, and target network, then exposes it to the tree via context. Every hook in this SDK must be rendered inside it.
+Wrap your app once, near the root. The provider constructs a `FastAuthClient` from your auth provider, NEAR connection, target network, and relayer, then exposes it to the tree via context. Every hook in this SDK must be rendered inside it.
 
 ```tsx App.tsx
 import { FastAuthProvider } from "@fast-auth-near/react-sdk";
@@ -67,6 +67,7 @@ export default function App() {
       providerConfig={{ provider }}
       connection={connection}
       network="testnet"
+      relayerUrl="https://your-relayer.example.com/api/relayer/fast-auth"
     >
       <YourApp />
     </FastAuthProvider>
@@ -79,8 +80,10 @@ export default function App() {
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
 | `providerConfig` | `FastAuthProviderConfig` | Yes | The auth provider plus an optional React wrapper. See the breakdown below. |
-| `connection` | `Connection` | Yes | A `near-api-js` connection pointed at your NEAR RPC. It backs all read/submit calls. |
-| `network` | `"mainnet" \| "testnet"` | Yes | Selects the network. NEAR Auth automatically resolves the matching contract addresses from this value — you do not pass contract ids. |
+| `connection` | `Connection` | Yes | A `near-api-js` connection to the network that signs. The signer derives the user's key here. |
+| `network` | `"mainnet" \| "testnet"` | Yes | The network that signs. NEAR Auth resolves the matching contract addresses from this value, so you do not pass contract ids. |
+| `relayerUrl` | `string` | Yes | Base URL of a fast-auth relayer on `network`, for example `https://your-relayer.example.com/api/relayer/fast-auth`. The signer posts to its `/sign-tx`, `/sign-delegate-tx`, and `/create-account` routes. The NEAR Mobile relayer has a different API and does not work here. |
+| `accountConnection` | `Connection` | No | A `near-api-js` connection to the network the user's account lives on. `signAndSendTransaction` broadcasts here. Defaults to `connection`. See [Sign on mainnet, send on testnet](#sign-on-mainnet-send-on-testnet). |
 | `children` | `ReactNode` | Yes | Your application tree. |
 
 ### `providerConfig`
@@ -114,6 +117,7 @@ export default function App() {
     }}
     connection={connection}
     network="testnet"
+    relayerUrl="https://your-relayer.example.com/api/relayer/fast-auth"
   >
     <YourApp />
   </FastAuthProvider>;
@@ -122,16 +126,25 @@ export default function App() {
 
 ### Network defaults
 
-The `network` prop is the single source of truth for which contracts NEAR Auth talks to. You never wire contract ids by hand in the React SDK.
+The `network` prop is the single source of truth for which contracts NEAR Auth signs with. You never wire contract ids by hand in the React SDK.
 
 | `network` | NEAR Auth contract | MPC contract |
 | --- | --- | --- |
-| `"testnet"` | `fast-auth-beta-001.testnet` | `v1.signer-prod.testnet` |
+| `"testnet"` | `fast-auth.testnet` | `v1.signer-prod.testnet` |
 | `"mainnet"` | `fast-auth.near` | `v1.signer` |
 
 <Note>
-  Make sure `network` matches the `network` you passed to your auth provider and the `networkId` of your `Connection`. Mixing testnet and mainnet across the three will produce signatures against the wrong contracts.
+  Make sure `network` matches the `network` you passed to your auth provider, the `networkId` of `connection`, and the network of your relayer. Mixing testnet and mainnet across these produces signatures against the wrong contracts. Only `accountConnection` may point at another network.
 </Note>
+
+### Upgrading from 1.x
+
+Version 2 changes four things.
+
+- `FastAuthProvider` takes a required `relayerUrl`. Version 1 always called `https://localhost:3001/api/relayer/fast-auth`.
+- `network="testnet"` signs with `fast-auth.testnet` instead of `fast-auth-beta-001.testnet`. The NEAR Auth contract is part of the MPC key derivation, so each testnet user gets a new public key and a new implicit account. Move testnet funds out of the old account before you upgrade. Mainnet keys do not change.
+- A custom provider's `getSignatureRequest()` must return an object with a `signatureRequest` field, as the JavaScript and React Native providers already do with `{ user, signatureRequest }`. `signer.getSignatureRequest()` returns what the provider returns.
+- `@fast-auth-near/firebase-provider` still returns the bare request, so it does not work with version 2.
 
 ---
 
@@ -365,7 +378,7 @@ Access it from `useSigner`. In the React SDK the signer is relayer-backed, which
 | `signAndSendDelegateAction` | `signAndSendDelegateAction(opts): Promise<FinalExecutionOutcome>` | Requests a delegate-action signature and relays it — the relayer pays gas, enabling gasless (meta) transactions. Returns the final execution outcome. |
 | `createAccount` | `createAccount(accountId, options?): Promise<string>` | Creates a NEAR account with the user's derived key via the relayer (gas and deposit handled for you). Returns the transaction hash. |
 | `getPublicKey` | `getPublicKey(algorithm?): Promise<PublicKey>` | Derives the user's public key. Defaults to `"ed25519"`. |
-| `getSignatureRequest` | `getSignatureRequest(): Promise<SignatureRequest>` | Retrieves the pending signature request (`guardId`, `verifyPayload`, `signPayload`, optional `algorithm`). |
+| `getSignatureRequest` | `getSignatureRequest(): Promise<{ signatureRequest }>` | Retrieves what the provider returns. `signatureRequest` is the pending signature request (`guardId`, `verifyPayload`, `signPayload`, optional `algorithm`). The JavaScript and React Native providers also return the `user` it belongs to. |
 
 `signAndSendTransaction` accepts the transaction plus an optional algorithm; its remaining fields are forwarded to the provider's signature request. The MPC algorithm defaults to `"eddsa"`.
 
@@ -431,6 +444,56 @@ function Onboard({ desiredAccountId }: { desiredAccountId: string }) {
 <Tip>
   Prefer `signAndSendDelegateAction` when you want users to transact without holding NEAR — the relayer covers gas. Use `signAndSendTransaction` when the user's account pays its own gas. See [Sign transactions](/home/guides/sign-transactions) for the end-to-end pattern.
 </Tip>
+
+---
+
+## Sign on mainnet, send on testnet
+
+A dApp whose Auth0 client lives on the production tenant can use that client on testnet. The user signs in on mainnet, the mainnet relayer submits the `sign` call to `fast-auth.near`, and the MPC network signs on mainnet. Only the finished transaction goes to testnet. This works because the NEAR Auth contract signs the payload bytes the user approved and never checks which network the transaction is for.
+
+Configure everything that signs for mainnet, and pass a testnet `accountConnection`.
+
+```tsx App.tsx
+import { FastAuthProvider } from "@fast-auth-near/react-sdk";
+import { JavascriptProvider } from "@fast-auth-near/javascript-provider";
+import { connect } from "near-api-js";
+
+const provider = new JavascriptProvider({
+  network: "mainnet",
+  clientId: "your-production-auth0-client-id",
+});
+
+const { connection: mainnet } = await connect({ networkId: "mainnet", nodeUrl: "https://rpc.mainnet.near.org" });
+const { connection: testnet } = await connect({ networkId: "testnet", nodeUrl: "https://rpc.testnet.near.org" });
+
+export default function App() {
+  return (
+    <FastAuthProvider
+      providerConfig={{ provider }}
+      connection={mainnet}
+      network="mainnet"
+      relayerUrl="https://your-mainnet-relayer.example.com/api/relayer/fast-auth"
+      accountConnection={testnet}
+    >
+      <YourApp />
+    </FastAuthProvider>
+  );
+}
+```
+
+Build each transaction against testnet, taking the nonce and block hash from the testnet RPC. Then `signer.signAndSendTransaction({ transaction })` signs it on mainnet and broadcasts it on testnet.
+
+Before the user approves anything, the signer asks `accountConnection` for the transaction's block. If testnet does not know that block, the signer throws and opens nothing. A transaction built against mainnet would be valid on mainnet, and the relayer publishes its signature there.
+
+Delegate actions are not checked in this setup. `requestDelegateActionSignature` signs them on mainnet, and `signAndSendDelegateAction` relays them through the mainnet relayer, whatever network they were built for.
+
+<Warning>
+  The user gets the same account ID on both networks, because the key is derived from their sign-in and not from the network. The mainnet relayer pays real mainnet gas and the MPC fee for every testnet transaction.
+</Warning>
+
+<Note>
+  `createAccount` throws when you pass a separate `accountConnection`, because the relayer would create the account on its own network, mainnet here. The user's implicit account exists on testnet as soon as it receives testnet NEAR, so it needs no `createAccount`.
+</Note>
 
 ---
 

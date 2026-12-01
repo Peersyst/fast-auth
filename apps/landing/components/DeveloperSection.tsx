@@ -32,6 +32,7 @@ export default function App() {
       providerConfig={providerConfig}
       connection={connection}
       network="testnet"
+      relayerUrl="https://your-relayer.example.com/api/relayer/fast-auth"
     >
       <Wallet />
     </FastAuthProvider>
@@ -74,7 +75,7 @@ interface IFastAuthProvider {
   requestDelegateActionSignature(...args: any[]): Promise<void>;
 
   // Utilities
-  getSignatureRequest(): Promise<SignatureRequest>;
+  getSignatureRequest(): Promise<{ signatureRequest: SignatureRequest }>;
   getPath(): Promise<string>;
 }
 
