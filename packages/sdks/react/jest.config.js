@@ -1,10 +1,11 @@
 module.exports = {
     testEnvironment: "node",
-    moduleFileExtensions: ["js", "ts"],
+    moduleFileExtensions: ["js", "ts", "tsx"],
     rootDir: ".",
     testRegex: ".*\\.spec\\.ts$",
+    moduleNameMapper: { "^@fast-auth-near/javascript-provider$": "<rootDir>/../../providers/javascript/src" },
     transform: {
-        "^.+\\.ts$": "ts-jest",
+        "^.+\\.tsx?$": ["ts-jest", { tsconfig: { jsx: "react-jsx" } }],
     },
     collectCoverageFrom: ["./test/**/*.ts"],
     coverageThreshold: {

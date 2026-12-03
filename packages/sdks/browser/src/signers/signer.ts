@@ -4,6 +4,7 @@ import { Connection } from "near-api-js";
 import { CodeResult } from "near-api-js/lib/providers/provider";
 import { ViewFunctionCallOptions } from "@near-js/accounts";
 import { PublicKey } from "near-api-js/lib/utils";
+import { base_encode } from "near-api-js/lib/utils/serialize";
 import { FastAuthSignature } from "../common/signature/signature";
 import { FastAuthSignerError } from "./signer.errors";
 import { FastAuthSignerErrorCodes } from "./signer.error-codes";
@@ -18,6 +19,7 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
         private readonly fastAuthProvider: P,
         private readonly connection: Connection,
         private readonly options: FastAuthSignerOptions,
+        private readonly accountConnection: Connection = connection,
     ) {}
 
     /**
@@ -58,6 +60,10 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
         return JSON.parse(Buffer.from(result.result).toString());
     }
 
+    private get signsOnAnotherNetwork(): boolean {
+        return this.accountConnection !== this.connection;
+    }
+
     /**
      * Initialize the signer.
      */
@@ -91,6 +97,17 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
      * @returns The signed transaction.
      */
     async requestTransactionSignature(...args: Parameters<P["requestTransactionSignature"]>) {
+        // The `sign` call publishes the signature on the signing network, where a transaction built there would be valid.
+        if (this.signsOnAnotherNetwork) {
+            try {
+                await this.accountConnection.provider.block({ blockId: base_encode(args[0].transaction.blockHash) });
+            } catch (cause) {
+                throw new Error(
+                    `The transaction's block hash is not a block on ${this.accountConnection.networkId}, the network of accountConnection. Build the transaction against accountConnection.`,
+                    { cause },
+                );
+            }
+        }
         // Call the fast auth provider to request a signature.
         return await this.fastAuthProvider.requestTransactionSignature(...args);
     }
@@ -166,7 +183,7 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
             }),
         });
 
-        return await this.connection.provider.sendTransaction(signedTransaction);
+        return await this.accountConnection.provider.sendTransaction(signedTransaction);
     }
 
     /**

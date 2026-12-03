@@ -44,18 +44,11 @@ const connection = new Connection({
   provider: { type: 'JsonRpcProvider', args: { url: 'https://rpc.testnet.near.org' } },
 });
 
-// Configure FastAuth client options
-const clientOptions = {
-  mpcContractId: 'v1.signer-prod.testnet',
-  fastAuthContractId: 'fastauth.testnet',
-};
-
 function App() {
   // Create the provider instance
   const provider = new ReactNativeProvider({
-    domain: 'your-domain.auth0.com',
+    network: 'testnet',
     clientId: 'your-client-id',
-    audience: 'your-api-identifier', // optional
   });
 
   // Configure the provider for FastAuth React SDK
@@ -73,7 +66,8 @@ function App() {
     <FastAuthProvider
       providerConfig={providerConfig}
       connection={connection}
-      clientOptions={clientOptions}
+      network="testnet"
+      relayerUrl="https://your-relayer.example.com/api/relayer/fast-auth"
     >
       <YourApp />
     </FastAuthProvider>
@@ -91,9 +85,8 @@ You can also use the `ReactNativeProvider` directly without the React SDK:
 import { ReactNativeProvider } from '@fast-auth/react-native';
 
 const provider = new ReactNativeProvider({
-  domain: 'your-domain.auth0.com',
+  network: 'testnet',
   clientId: 'your-client-id',
-  audience: 'your-api-identifier',
 });
 
 // Check if user is logged in
@@ -153,7 +146,7 @@ function TransactionSigner() {
       });
 
       // After user approves, get the signature
-      const signatureRequest = await getSignatureRequest();
+      const { signatureRequest } = await getSignatureRequest();
       console.log('Signature:', signatureRequest);
     } catch (error) {
       console.error('Failed to sign transaction:', error);
@@ -174,11 +167,10 @@ function TransactionSigner() {
 
 ```typescript
 type ReactNativeProviderOptions = {
-  domain: string;        // Your Auth0 domain (e.g., 'your-tenant.auth0.com')
-  clientId: string;      // Your Auth0 client ID
-  audience?: string;     // Optional: Your API identifier in Auth0
-  timeout?: number;      // Optional: Request timeout in milliseconds
-  headers?: Record<string, string>; // Optional: Additional headers
+  network: "mainnet" | "testnet"; // Selects the default domain and signing audience
+  clientId: string;               // Your Auth0 client ID
+  domain?: string;                // Optional: overrides the network's Auth0 domain
+  signingAudience?: string;       // Optional: overrides the network's signing audience
 };
 ```
 
@@ -241,13 +233,14 @@ await provider.requestDelegateActionSignature({
 });
 ```
 
-##### `getSignatureRequest(): Promise<SignatureRequest>`
+##### `getSignatureRequest(): Promise<{ user, signatureRequest }>`
 
 Get the current signature request after user approval.
 
 ```typescript
-const signatureRequest = await provider.getSignatureRequest();
-// Returns:
+const { user, signatureRequest } = await provider.getSignatureRequest();
+// user: { userId: "auth0|..." }
+// signatureRequest:
 // {
 //   guardId: "jwt#https://your-domain.auth0.com/",
 //   verifyPayload: "access-token",

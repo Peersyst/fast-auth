@@ -28,7 +28,7 @@ export class FastAuthRelayer {
             body: JSON.stringify({
                 guard_id: request.guardId,
                 verify_payload: request.verifyPayload,
-                sign_payload: request.signPayload,
+                sign_payload: Array.from(request.signPayload),
                 algorithm: request.algorithm,
             }),
         });
@@ -58,7 +58,7 @@ export class FastAuthRelayer {
             body: JSON.stringify({
                 guard_id: request.guardId,
                 verify_payload: request.verifyPayload,
-                sign_payload: request.signPayload,
+                sign_payload: Array.from(request.signPayload),
                 algorithm: request.algorithm,
                 receiver_id: request.receiverId,
             }),

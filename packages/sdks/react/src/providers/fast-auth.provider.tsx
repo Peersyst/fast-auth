@@ -15,8 +15,10 @@ export const FastAuthContext = createContext<IFastAuthContext | null>(null);
  * @param props The component props.
  * @param props.children The children to render.
  * @param props.providerConfig The provider configuration.
- * @param props.connection The connection to use.
- * @param props.network The network to use.
+ * @param props.connection The connection to the network that signs, where the MPC key is derived.
+ * @param props.network The network that signs, which selects the NEAR Auth and MPC contracts.
+ * @param props.relayerUrl The relayer that submits the `sign` call on `network`.
+ * @param props.accountConnection The connection to the network the user's account lives on. Defaults to `connection`.
  * @returns The provider component.
  * @example
  * ```tsx
@@ -36,7 +38,8 @@ export const FastAuthContext = createContext<IFastAuthContext | null>(null);
  *     <FastAuthProvider
  *       providerConfig={providerConfig}
  *       connection={connection}
- *       clientOptions={clientOptions}
+ *       network="mainnet"
+ *       relayerUrl="https://relayer.example.com/api/relayer/fast-auth"
  *     >
  *       <YourApp />
  *     </FastAuthProvider>
@@ -49,6 +52,8 @@ export function FastAuthProvider<P extends IFastAuthProvider = IFastAuthProvider
     providerConfig,
     connection,
     network,
+    relayerUrl,
+    accountConnection,
 }: FastAuthProviderProps<P>) {
     const { reactProvider = (children) => children, provider } = providerConfig;
 
@@ -59,13 +64,13 @@ export function FastAuthProvider<P extends IFastAuthProvider = IFastAuthProvider
     // Initialize client on mount or when dependencies change
     useEffect(() => {
         try {
-            const newClient = new FastAuthClient<P>(provider, connection, network, "https://localhost:3001/api/relayer/fast-auth");
+            const newClient = new FastAuthClient<P>(provider, connection, network, relayerUrl, accountConnection);
             setClient(newClient);
             setIsReady(true);
         } catch {
             setIsReady(false);
         }
-    }, [provider, connection, network]);
+    }, [provider, connection, network, relayerUrl, accountConnection]);
 
     // Memoize context value to prevent unnecessary re-renders
     const contextValue = useMemo<IFastAuthContext<P>>(

@@ -7,11 +7,12 @@ import {
     SignAndSendTransactionOptions,
     SignatureRequest,
 } from "./signer.types";
-import { IFastAuthProvider } from "./providers/fast-auth.provider";
+import { GetSignatureRequestResponse, IFastAuthProvider } from "./providers/fast-auth.provider";
 import { Connection } from "near-api-js";
 import { CodeResult, FinalExecutionOutcome } from "near-api-js/lib/providers/provider";
 import { ViewFunctionCallOptions } from "@near-js/accounts";
 import { PublicKey } from "near-api-js/lib/utils";
+import { base_encode } from "near-api-js/lib/utils/serialize";
 import { FastAuthSignature } from "../common/signature/signature";
 import { FastAuthSignerError } from "./signer.errors";
 import { FastAuthSignerErrorCodes } from "./signer.error-codes";
@@ -29,6 +30,7 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
         private readonly connection: Connection,
         private readonly options: FastAuthSignerOptions,
         relayerURL: string,
+        private readonly accountConnection: Connection = connection,
     ) {
         this.relayer = new FastAuthRelayer(relayerURL);
     }
@@ -71,6 +73,30 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
         return JSON.parse(Buffer.from(result.result).toString());
     }
 
+    private get signsOnAnotherNetwork(): boolean {
+        return this.accountConnection !== this.connection;
+    }
+
+    /**
+     * Refuse a transaction not built on the account network. The relayer publishes its signature on the signing network,
+     * where a transaction built there would be valid.
+     * @param request The request the user is about to approve.
+     * @param request.transaction The transaction to sign.
+     */
+    private async assertBuiltOnAccountNetwork(request: { transaction: Transaction }) {
+        if (!this.signsOnAnotherNetwork) {
+            return;
+        }
+        try {
+            await this.accountConnection.provider.block({ blockId: base_encode(request.transaction.blockHash) });
+        } catch (cause) {
+            throw new Error(
+                `The transaction's block hash is not a block on ${this.accountConnection.networkId}, the network of accountConnection. Build the transaction against accountConnection.`,
+                { cause },
+            );
+        }
+    }
+
     /**
      * Initialize the signer.
      */
@@ -85,6 +111,9 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
      * @returns The action to create the account.
      */
     async createAccount(accountId: string, options?: CreateAccountOptions): Promise<string> {
+        if (this.signsOnAnotherNetwork) {
+            throw new Error("createAccount runs on the signing network. On the account network, fund the implicit account instead.");
+        }
         const { algorithm = "ed25519" } = options ?? {};
         const publicKey = await this.getPublicKey(algorithm);
         // return functionCall(
@@ -110,6 +139,7 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
      * @returns The signed transaction.
      */
     async requestTransactionSignature(...args: Parameters<P["requestTransactionSignature"]>) {
+        await this.assertBuiltOnAccountNetwork(args[0]);
         return await this.fastAuthProvider.requestTransactionSignature(...args);
     }
 
@@ -130,10 +160,11 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
      */
     async signAndSendTransaction(opts: SignAndSendTransactionOptions<P>): Promise<FinalExecutionOutcome> {
         const { algorithm: algorithmParam = "eddsa", transaction } = opts;
+        await this.assertBuiltOnAccountNetwork(opts);
         // Call the fast auth provider to sign a transaction.
         await this.fastAuthProvider.requestTransactionSignature(opts);
 
-        const signatureRequest = await this.getSignatureRequest();
+        const { signatureRequest } = await this.getSignatureRequest();
 
         const { result } = await this.relayer.relayTransactionSignatureRequest({ ...signatureRequest, algorithm: algorithmParam });
 
@@ -156,7 +187,7 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
         // Call the fast auth provider to sign a delegate action.
         await this.fastAuthProvider.requestDelegateActionSignature(opts);
 
-        const signatureRequest = await this.getSignatureRequest();
+        const { signatureRequest } = await this.getSignatureRequest();
 
         const { result } = await this.relayer.relayDelegateActionSignatureRequest({ ...signatureRequest, receiverId, algorithm });
         return result;
@@ -166,7 +197,7 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
      * Get a signature request.
      * @returns The signature request.
      */
-    getSignatureRequest(): Promise<SignatureRequest> {
+    getSignatureRequest(): Promise<GetSignatureRequestResponse> {
         // Retrieve the signature request from the fast auth provider.
         return this.fastAuthProvider.getSignatureRequest();
     }
@@ -211,7 +242,7 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
             }),
         });
 
-        return await this.connection.provider.sendTransaction(signedTransaction);
+        return await this.accountConnection.provider.sendTransaction(signedTransaction);
     }
 
     /**

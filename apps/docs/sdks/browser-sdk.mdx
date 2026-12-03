@@ -104,14 +104,16 @@ constructor(
   provider: P,
   connection: Connection,
   options: FastAuthClientOptions,
+  accountConnection?: Connection,
 )
 ```
 
 | Parameter | Type | Description |
 | --- | --- | --- |
 | `provider` | `P extends IFastAuthProvider` | A provider instance, e.g. `JavascriptProvider`. Carries the Auth0 flow and session. |
-| `connection` | `Connection` | A NEAR network connection from `near-api-js`. |
-| `options` | `FastAuthClientOptions` | Contract ids the client and signer need. See below. |
+| `connection` | `Connection` | A `near-api-js` connection to the network that signs. `getPublicKey` derives the key here. |
+| `options` | `FastAuthClientOptions` | Contract ids the client and signer need, on the network of `connection`. See below. |
+| `accountConnection` | `Connection` (optional) | A `near-api-js` connection to the network the user's account lives on. `sendTransaction` broadcasts here. Defaults to `connection`. See [Sign on mainnet, send on testnet](#sign-on-mainnet-send-on-testnet). |
 
 `FastAuthClientOptions` is the same shape the signer consumes:
 
@@ -168,7 +170,7 @@ The signer is where the NEAR-facing work happens: deriving the user's public key
 class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider>
 ```
 
-You normally obtain a signer from `client.getSigner()`, which constructs it and calls `init()` for you. Constructing one by hand takes the same three arguments as the client and requires an explicit `init()`.
+You normally obtain a signer from `client.getSigner()`, which constructs it and calls `init()` for you. Constructing one by hand takes the same arguments as the client and requires an explicit `init()`.
 
 ### `init`
 
@@ -251,7 +253,7 @@ type SignatureRequest = {
 | Method | Signature | Returns | Description |
 | --- | --- | --- | --- |
 | `createSignAction` | `createSignAction(request: SignatureRequest, options?: CreateSignActionOptions): Promise<Action>` | `Promise<Action>` | Builds a `sign` function-call `Action` against the NEAR Auth contract from a `SignatureRequest`. Defaults the on-chain algorithm to `"eddsa"` when the request omits one. |
-| `sendTransaction` | `sendTransaction(transaction: Transaction, signature: FastAuthSignature, algorithm?: Algorithm): Promise<FinalExecutionOutcome>` | `Promise<FinalExecutionOutcome>` | Recovers the signature bytes, attaches them to the transaction as a signed transaction, and broadcasts it through the connection's RPC provider. |
+| `sendTransaction` | `sendTransaction(transaction: Transaction, signature: FastAuthSignature, algorithm?: Algorithm): Promise<FinalExecutionOutcome>` | `Promise<FinalExecutionOutcome>` | Recovers the signature bytes, attaches them to the transaction as a signed transaction, and broadcasts it through the RPC provider of `accountConnection`, or of `connection` when no account connection was given. |
 
 `createSignAction` parameters:
 
@@ -377,6 +379,23 @@ const signAction = await signer.createSignAction(signatureRequest);
 const signature = FastAuthSignature.fromBase64(base64Result);
 const outcome = await signer.sendTransaction(transaction, signature, "ed25519");
 ```
+
+---
+
+## Sign on mainnet, send on testnet
+
+To sign on mainnet and send on testnet, configure the provider, `connection`, and contract ids for mainnet, and pass a testnet connection as `accountConnection`. The [end-to-end example](#end-to-end-example) then runs as written, with the transaction built against testnet and the `sign` call submitted to `fast-auth.near` through a mainnet relayer. `sendTransaction` broadcasts on testnet.
+
+```ts
+const client = new FastAuthClient(
+  new JavascriptProvider({ network: "mainnet", clientId: "your-production-auth0-client-id" }),
+  mainnet,
+  { fastAuthContractId: "fast-auth.near", mpcContractId: "v1.signer" },
+  testnet,
+);
+```
+
+Before it opens anything, `requestTransactionSignature` throws if testnet does not know the transaction's block. NEP-413 messages and delegate actions are not checked in this setup: `requestMessageSignature` and `requestDelegateActionSignature` sign them on mainnet, and neither names a network. The React SDK page explains [why this works and what it costs](/sdks/react-sdk#sign-on-mainnet-send-on-testnet).
 
 ---
 

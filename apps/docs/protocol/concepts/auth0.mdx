@@ -56,7 +56,7 @@ On-chain, the [Auth0 Guard](/protocol/contracts/auth0-guard) verifies the JWT's 
 </Steps>
 
 <Note>
-  To retrieve the request afterward, call `getSignatureRequest()`. It fetches the token silently for the `signingAudience`, decodes the `fatxn` claim, and returns a `SignatureRequest` of `{ guardId, verifyPayload, signPayload }` ready to hand to the NEAR Auth contract.
+  To retrieve the request afterward, call `getSignatureRequest()`. It fetches the token silently for the `signingAudience`, decodes the `fatxn` claim, and returns `{ user, signatureRequest }`, where `signatureRequest` is `{ guardId, verifyPayload, signPayload }`, ready to hand to the NEAR Auth contract.
 </Note>
 
 Read more about the token structure and claims in [JWT verification](/protocol/concepts/jwt).
