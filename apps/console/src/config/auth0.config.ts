@@ -1,4 +1,4 @@
-import { buildConfig, getConfigEnv, validHostName, validOneOf, validPositiveInt, validRequired } from "@backend/config";
+import { buildConfig, getConfigEnv, validHostName, validOneOf, validRequired } from "@backend/config";
 
 export enum Auth0ProvisionerName {
     MANAGEMENT = "management",
@@ -9,12 +9,6 @@ export interface Auth0ManagementConfig {
     domain: string;
     m2mClientId: string;
     m2mClientSecret: string;
-    templateClientId: string;
-    /** The wait before retrying a rate-limited or failed Management API call that sends no Retry-After. */
-    retryAfterMs: number;
-    /** The cap on a Retry-After. */
-    maxRetryAfterMs: number;
-    timeoutMs: number;
 }
 
 export interface Auth0Config {
@@ -36,19 +30,11 @@ const managementConfig = (): Auth0ManagementConfig => {
             domain: process.env.AUTH0_MGMT_DOMAIN!,
             m2mClientId: process.env.AUTH0_M2M_CLIENT_ID!,
             m2mClientSecret: process.env.AUTH0_M2M_CLIENT_SECRET!,
-            templateClientId: process.env.AUTH0_TEMPLATE_CLIENT_ID!,
-            retryAfterMs: process.env.AUTH0_MGMT_RETRY_AFTER_MS ? parseInt(process.env.AUTH0_MGMT_RETRY_AFTER_MS) : 1000,
-            maxRetryAfterMs: process.env.AUTH0_MGMT_MAX_RETRY_AFTER_MS ? parseInt(process.env.AUTH0_MGMT_MAX_RETRY_AFTER_MS) : 10000,
-            timeoutMs: process.env.AUTH0_MGMT_TIMEOUT_MS ? parseInt(process.env.AUTH0_MGMT_TIMEOUT_MS) : 10000,
         },
         {
             domain: validHostName,
             m2mClientId: validRequired,
             m2mClientSecret: validRequired,
-            templateClientId: validRequired,
-            retryAfterMs: validPositiveInt,
-            maxRetryAfterMs: validPositiveInt,
-            timeoutMs: validPositiveInt,
         },
     );
 };

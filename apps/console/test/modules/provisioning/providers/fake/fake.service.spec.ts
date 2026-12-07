@@ -41,16 +41,16 @@ describe("FakeProvisionerService", () => {
         });
 
         it("should fail a scripted call before it takes effect", async () => {
-            mock.script("rejected");
+            mock.script("failed");
 
-            await expect(mock.create(client)).rejects.toMatchObject({ kind: "rejected" });
+            await expect(mock.create(client)).rejects.toThrow("Fake create: scripted failed");
             expect(mock.clients.size).toBe(0);
         });
 
         it("should keep the effect of a call scripted to time out after success", async () => {
             mock.script("timeout_after_success");
 
-            await expect(mock.create(client)).rejects.toMatchObject({ kind: "failed" });
+            await expect(mock.create(client)).rejects.toThrow("Fake create: scripted timeout after success");
             expect(mock.clients.size).toBe(1);
         });
     });

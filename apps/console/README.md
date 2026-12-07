@@ -48,8 +48,7 @@ Every variable is in `.env.example`. The app reads them once at startup and exit
 | `DB_POOL_SIZE`, `DB_SSL`, `DB_CONNECT_TIMEOUT_MS`, `DB_LOCK_TIMEOUT_MS`                                  | Pool size (at least 2), TLS, connect timeout, session `lock_timeout`                      | `10`, `false`, `5000`, `10000`                              |
 | `AUTH0_LOGIN_DOMAIN`, `AUTH0_CONSOLE_CLIENT_ID`                                                          | The tenant users sign in on, and the console's own client                                 | Required                                                    |
 | `AUTH0_PROVISIONER`                                                                                      | `management` or `fake`; production refuses `fake`                                         | Required                                                    |
-| `AUTH0_MGMT_DOMAIN`, `AUTH0_M2M_CLIENT_ID`, `AUTH0_M2M_CLIENT_SECRET`, `AUTH0_TEMPLATE_CLIENT_ID`        | Management API credentials and the client new clients copy                                | Required for `management`                                   |
-| `AUTH0_MGMT_RETRY_AFTER_MS`, `AUTH0_MGMT_MAX_RETRY_AFTER_MS`, `AUTH0_MGMT_TIMEOUT_MS`                    | Retry wait, Retry-After cap, per-request deadline                                         | `1000`, `10000`, `10000`                                    |
+| `AUTH0_MGMT_DOMAIN`, `AUTH0_M2M_CLIENT_ID`, `AUTH0_M2M_CLIENT_SECRET`                                    | Management API credentials                                                                | Required for `management`                                   |
 | `ADMIN_EMAILS`                                                                                           | Comma-separated admins, lowercased; an admin also needs a verified email                  | Required                                                    |
 | `AUTO_APPROVAL_ENABLED`                                                                                  | Approves new dApps without review. Read at startup, so restart after a change             | `false`                                                     |
 | `SLACK_WEBHOOK_URL`, `SLACK_TIMEOUT_MS`                                                                  | Slack incoming webhook (`https://hooks.slack.com/...`) for admin alerts, and its deadline | none (Slack off), `5000`                                    |
@@ -165,9 +164,10 @@ Auto-approval never applies to edits. An edit of a pending dApp is applied in pl
 
 `AUTH0_PROVISIONER` picks the adapter behind the `AUTH0_PROVISIONER` token of `src/modules/provisioning/provisioning.tokens.ts`. `management` (`providers/auth0-management/`) calls the Management API through the `auth0` SDK with the M2M credentials. `fake` (`providers/fake/`) keeps clients in memory.
 
-- Each client carries `client_metadata { console_dapp_id, managed_by: "console-<CONFIG_ENV>", logo_uri }`. Update checks the tags first, and a mismatch is a `tag_mismatch`.
-- Create copies the template client `AUTH0_TEMPLATE_CLIENT_ID`: `app_type spa`, `token_endpoint_auth_method none`, its grant types, OIDC conformance, JWT lifetime, algorithm and scopes, refresh token, cross-origin authentication and first-party flag. It adds the dApp's name, description, logo, callbacks, logout URLs and web origins, which are also the allowed origins. Create and update then set the client's enabled connections to exactly the template's. A template without enabled connections fails the call.
-- A 429 is retried once after `Retry-After`, capped at `AUTH0_MGMT_MAX_RETRY_AFTER_MS`, or after `AUTH0_MGMT_RETRY_AFTER_MS` without one. A 5xx is retried once after `AUTH0_MGMT_RETRY_AFTER_MS`, except on create. A 401, a 403 or a token-endpoint 4xx fails without a retry, and any other 4xx is a refusal. `AUTH0_MGMT_TIMEOUT_MS` bounds each request, body included.
+- Each client carries `client_metadata { console_dapp_id, managed_by: "console-<CONFIG_ENV>", logo_uri }`.
+- Create makes a SPA client with the values in `auth0-management.service.ts`: `token_endpoint_auth_method none`, the `authorization_code` grant type, OIDC conformance and RS256. It adds the dApp's name, description, logo, callbacks, logout URLs and web origins, which are also the allowed origins. Every other setting is Auth0's default, the enabled connections included. The client needs no grant to request signing tokens, since the signing API allows every application's user access (see `infra/README.md`).
+- Update writes the dApp's fields only.
+- The SDK retries a 429 and gives each request 10 seconds. Any other failure answers 500.
 
 ## Notifications
 
@@ -183,7 +183,6 @@ A Slack message carries the subject, the review link, and every field on one esc
 
 - `console_transitions_total{action, result}` counts each use case that ran through, with `action` one of `create`, `update`, `approve`, `reject`, `approveChange` and `rejectChange`, and `result` `success`. An auto-approved dApp counts one `create` and one `approve`. A refused or failed call counts nothing.
 - `console_dapps{status}` counts the dApps per status on each scrape.
-- `console_auth0_request_duration_seconds{op, outcome}` times each Management API call.
 
 ## Code layout
 
