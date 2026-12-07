@@ -1,0 +1,4 @@
+{
+    "extends": "@shared/tsconfig/browser-package",
+    "include": ["src", "vite.config.ts"]
+}

@@ -25,10 +25,8 @@ export default (): ServerConfig => {
                 default: true,
                 production: false,
             },
-            enableCors: {
-                default: true,
-                production: false,
-            },
+            // On in production too: NEAR Auth's NEAR Connect wallet calls the relayer from the dapp's page.
+            enableCors: true,
         },
         {
             port: validPort,
