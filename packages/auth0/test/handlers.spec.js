@@ -37,8 +37,9 @@ function makeApi() {
     return { api, calls };
 }
 
-function makeEvent({ query = {}, audience = ONCHAIN_AUDIENCE, secrets = {} } = {}) {
+function makeEvent({ query = {}, audience = ONCHAIN_AUDIENCE, secrets = {}, protocol = "oidc-basic-profile" } = {}) {
     return {
+        transaction: { protocol },
         secrets: {
             ONCHAIN_AUDIENCE,
             TRANSACTION_FORM: "modal_tx",
@@ -90,6 +91,17 @@ describe("onExecutePostLogin — audience gating", () => {
         expect(calls.deny).toEqual(["Signing payload only allowed with signing audience"]);
         expect(calls.render).toBeNull();
     });
+
+    test.each(["oauth2-refresh-token", "oauth2-password", "oauth2-resource-owner", "oauth2-token-exchange", "oauth2-device-code", null])(
+        "denies a signing request in a %s flow, which shows no consent form",
+        async (protocol) => {
+            const { api, calls } = makeApi();
+            await onExecutePostLogin(makeEvent({ query: { nep413: buildNep413Bytes().join(",") }, protocol }), api);
+            expect(calls.deny).toEqual(["Signing requires an interactive login"]);
+            expect(calls.render).toBeNull();
+            expect(calls.customClaims).toEqual({});
+        },
+    );
 
     test("no-ops (no deny, no render) for a non-signing audience without payload", async () => {
         const { api, calls } = makeApi();

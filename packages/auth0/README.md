@@ -2,11 +2,11 @@
 
 What NEAR Auth runs inside its Auth0 tenants: the post-login action, the consent forms it renders, and the sandbox tenant's login page template. Nothing here deploys itself. Each piece is copied into the tenant by hand.
 
-| Path                                  | What it is                                                                                                                               | Where it goes                               |
-| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `src/actions/authorize-app.action.js` | The post-login action. It gates the signing audience, decodes the payload, renders the matching consent form and sets the `fatxn` claim. | Actions → Library, bound to the Login flow. |
-| `src/forms/<form>/<form>_form.json`   | The consent forms, built by `pnpm build` from each `<form>_form_base.json` and its components.                                           | Forms → Import from JSON.                   |
-| `src/universal-login/sandbox.liquid`  | The login page template with the sandbox notice. Sandbox tenant only.                                                                    | Management API, below.                      |
+| Path                                  | What it is                                                                                                                                                              | Where it goes                               |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `src/actions/authorize-app.action.js` | The post-login action. It gates the signing audience to the authorization code flow, decodes the payload, renders the matching consent form and sets the `fatxn` claim. | Actions → Library, bound to the Login flow. |
+| `src/forms/<form>/<form>_form.json`   | The consent forms, built by `pnpm build` from each `<form>_form_base.json` and its components.                                                                          | Forms → Import from JSON.                   |
+| `src/universal-login/sandbox.liquid`  | The login page template with the sandbox notice. Sandbox tenant only.                                                                                                   | Management API, below.                      |
 
 ## Action secrets
 
