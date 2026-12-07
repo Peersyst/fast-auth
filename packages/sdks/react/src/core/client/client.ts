@@ -9,13 +9,13 @@ import { getContractsFromNetwork } from "../../providers/utils/contracts";
 export class FastAuthClient<P extends IFastAuthProvider = IFastAuthProvider> {
     private provider: P;
     private readonly options: FastAuthContracts;
-    private readonly relayerURL: string;
+    private readonly relayerURL?: string;
 
     constructor(
         provider: P,
         private readonly connection: Connection,
         network: FastAuthClientNetwork,
-        relayerURL: string,
+        relayerURL?: string,
     ) {
         this.options = getContractsFromNetwork(network);
         this.provider = provider;

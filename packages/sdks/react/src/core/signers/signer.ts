@@ -22,15 +22,26 @@ import { FastAuthRelayer } from "../relayer";
 
 export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
     private path: string;
-    private readonly relayer: FastAuthRelayer;
+    private readonly relayer?: FastAuthRelayer;
 
     constructor(
         private readonly fastAuthProvider: P,
         private readonly connection: Connection,
         private readonly options: FastAuthSignerOptions,
-        relayerURL: string,
+        relayerURL?: string,
     ) {
-        this.relayer = new FastAuthRelayer(relayerURL);
+        if (relayerURL) this.relayer = new FastAuthRelayer(relayerURL);
+    }
+
+    /**
+     * Get the relayer.
+     * @returns The relayer.
+     */
+    private getRelayerOrFail(): FastAuthRelayer {
+        if (!this.relayer) {
+            throw new FastAuthSignerError(FastAuthSignerErrorCodes.RELAYER_NOT_CONFIGURED);
+        }
+        return this.relayer;
     }
 
     /**
@@ -85,6 +96,7 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
      * @returns The action to create the account.
      */
     async createAccount(accountId: string, options?: CreateAccountOptions): Promise<string> {
+        const relayer = this.getRelayerOrFail();
         const { algorithm = "ed25519" } = options ?? {};
         const publicKey = await this.getPublicKey(algorithm);
         // return functionCall(
@@ -96,7 +108,7 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
         //     gas,
         //     deposit,
         // );
-        const { hash } = await this.relayer.relayCreateAccount({
+        const { hash } = await relayer.relayCreateAccount({
             accountId,
             publicKey: publicKey.toString(),
         });
@@ -129,13 +141,14 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
      * @returns The signed transaction.
      */
     async signAndSendTransaction(opts: SignAndSendTransactionOptions<P>): Promise<FinalExecutionOutcome> {
+        const relayer = this.getRelayerOrFail();
         const { algorithm: algorithmParam = "eddsa", transaction } = opts;
         // Call the fast auth provider to sign a transaction.
         await this.fastAuthProvider.requestTransactionSignature(opts);
 
         const signatureRequest = await this.getSignatureRequest();
 
-        const { result } = await this.relayer.relayTransactionSignatureRequest({ ...signatureRequest, algorithm: algorithmParam });
+        const { result } = await relayer.relayTransactionSignatureRequest({ ...signatureRequest, algorithm: algorithmParam });
 
         if (typeof result.status !== "object" || !("SuccessValue" in result.status)) {
             throw new Error("Failed to sign delegate action");
@@ -152,13 +165,14 @@ export class FastAuthSigner<P extends IFastAuthProvider = IFastAuthProvider> {
      * @returns The signed delegate action.
      */
     async signAndSendDelegateAction(opts: SignAndSendDelegateActionOptions<P>): Promise<FinalExecutionOutcome> {
+        const relayer = this.getRelayerOrFail();
         const { receiverId, algorithm = "eddsa" } = opts;
         // Call the fast auth provider to sign a delegate action.
         await this.fastAuthProvider.requestDelegateActionSignature(opts);
 
         const signatureRequest = await this.getSignatureRequest();
 
-        const { result } = await this.relayer.relayDelegateActionSignatureRequest({ ...signatureRequest, receiverId, algorithm });
+        const { result } = await relayer.relayDelegateActionSignatureRequest({ ...signatureRequest, receiverId, algorithm });
         return result;
     }
 

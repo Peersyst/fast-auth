@@ -81,6 +81,7 @@ export default function App() {
 | `providerConfig` | `FastAuthProviderConfig` | Yes | The auth provider plus an optional React wrapper. See the breakdown below. |
 | `connection` | `Connection` | Yes | A `near-api-js` connection pointed at your NEAR RPC. It backs all read/submit calls. |
 | `network` | `"mainnet" \| "testnet"` | Yes | Selects the network. NEAR Auth automatically resolves the matching contract addresses from this value — you do not pass contract ids. |
+| `relayerUrl` | `string` | No | Base URL of your relayer. The signer's `signAndSendTransaction`, `signAndSendDelegateAction` and `createAccount` POST to `<relayerUrl>/sign-tx`, `/sign-delegate-tx` and `/create-account`. Without it, those three methods throw `RELAYER_NOT_CONFIGURED`; everything else works. |
 | `children` | `ReactNode` | Yes | Your application tree. |
 
 ### `providerConfig`
@@ -357,7 +358,7 @@ function LoginFlow() {
 
 ### `FastAuthSigner`
 
-Access it from `useSigner`. In the React SDK the signer is relayer-backed, which unlocks two high-level, one-call methods that request the signature, relay it, and submit the result to NEAR for you. Submitting a delegate action requires a relayer to sponsor gas — see NEAR's [meta-transactions guide](https://docs.near.org/protocol/transactions/meta-tx) for how relayers work.
+Access it from `useSigner`. In the React SDK the signer is relayer-backed, which unlocks two high-level, one-call methods that request the signature, relay it, and submit the result to NEAR for you. Submitting a delegate action requires a relayer to sponsor gas — see NEAR's [meta-transactions guide](https://docs.near.org/protocol/transactions/meta-tx) for how relayers work. These methods and `createAccount` go through the relayer you pass to `<FastAuthProvider>` as `relayerUrl`.
 
 | Method | Signature | Description |
 | --- | --- | --- |
