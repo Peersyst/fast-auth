@@ -103,8 +103,11 @@ attester:
             kmsCurrentKeyId: KMS_CURRENT_KEY_ID
             kmsNextKeyId: KMS_NEXT_KEY_ID
 
+# Off: production serves auth.near.org. The chart publishes the host from
+# whichever release has the landing on, and two would put two rules for it into
+# the shared ALB group.
 landing:
-    enabled: true
+    enabled: false
     metricsUrl: "https://fast-auth-indexer-api-api-production.up.railway.app/api/public/metrics"
     service:
         port: 3000
@@ -196,4 +199,4 @@ sandboxBroker:
 
 ingress:
     enabled: true
-    certificate: "arn:aws:acm:us-east-1:291847425310:certificate/b183b365-4363-4245-9966-7e990bf7b3d4,arn:aws:acm:us-east-1:291847425310:certificate/98ea271d-f264-4788-b668-db3f52f8e2c5,arn:aws:acm:us-east-1:291847425310:certificate/8226d513-1548-4153-a78e-2154a2917341"
+    certificate: "arn:aws:acm:us-east-1:291847425310:certificate/b183b365-4363-4245-9966-7e990bf7b3d4,arn:aws:acm:us-east-1:291847425310:certificate/8226d513-1548-4153-a78e-2154a2917341"
