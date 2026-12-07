@@ -17,6 +17,7 @@ export const FastAuthContext = createContext<IFastAuthContext | null>(null);
  * @param props.providerConfig The provider configuration.
  * @param props.connection The connection to use.
  * @param props.network The network to use.
+ * @param props.relayerUrl The relayer URL to use, if any.
  * @returns The provider component.
  * @example
  * ```tsx
@@ -49,6 +50,7 @@ export function FastAuthProvider<P extends IFastAuthProvider = IFastAuthProvider
     providerConfig,
     connection,
     network,
+    relayerUrl,
 }: FastAuthProviderProps<P>) {
     const { reactProvider = (children) => children, provider } = providerConfig;
 
@@ -59,13 +61,13 @@ export function FastAuthProvider<P extends IFastAuthProvider = IFastAuthProvider
     // Initialize client on mount or when dependencies change
     useEffect(() => {
         try {
-            const newClient = new FastAuthClient<P>(provider, connection, network, "https://localhost:3001/api/relayer/fast-auth");
+            const newClient = new FastAuthClient<P>(provider, connection, network, relayerUrl);
             setClient(newClient);
             setIsReady(true);
         } catch {
             setIsReady(false);
         }
-    }, [provider, connection, network]);
+    }, [provider, connection, network, relayerUrl]);
 
     // Memoize context value to prevent unnecessary re-renders
     const contextValue = useMemo<IFastAuthContext<P>>(

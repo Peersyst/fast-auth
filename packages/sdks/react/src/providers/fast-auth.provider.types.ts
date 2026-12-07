@@ -51,4 +51,11 @@ export type FastAuthProviderProps<P extends IFastAuthProvider = IFastAuthProvide
      * FastAuth client network
      */
     network: FastAuthClientNetwork;
+
+    /**
+     * Base URL of the relayer used by the signer's relayer methods
+     * (`signAndSendTransaction`, `signAndSendDelegateAction` and `createAccount`).
+     * Without it, those methods throw.
+     */
+    relayerUrl?: string;
 }>;

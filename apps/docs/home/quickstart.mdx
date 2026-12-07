@@ -102,7 +102,7 @@ Pick your stack and follow the steps.
       </Step>
 
       <Step title="Request a signature and complete the flow" icon="file-check">
-        Build a transfer, request the signature (this triggers an Auth0 approval), then let the relayer-backed signer submit it. In the React SDK the signer exposes `signAndSendTransaction`, which requests the signature, calls the NEAR Auth contract, and broadcasts the result for you.
+        Build a transfer, request the signature (this triggers an Auth0 approval), then let the relayer-backed signer submit it. In the React SDK the signer exposes `signAndSendTransaction`, which requests the signature, calls the NEAR Auth contract, and broadcasts the result for you. It goes through your relayer, so pass the relayer's base URL to `FastAuthProvider`, as in `relayerUrl="https://your-relayer.example.com"`. Without it, the call throws `RELAYER_NOT_CONFIGURED`.
 
         ```tsx Transfer.tsx
         import { transactions } from "near-api-js";
