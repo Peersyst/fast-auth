@@ -1,7 +1,7 @@
-import { DappClient, ProvisioningError } from "../../../src/modules/provisioning/interfaces/i-auth0-provisioner.service";
+import { DappClient } from "../../../src/modules/provisioning/interfaces/i-auth0-provisioner.service";
 import { FakeProvisionerService } from "../../../src/modules/provisioning/providers/fake/fake.service";
 
-type FakeOutcome = "rejected" | "failed" | "timeout_after_success";
+type FakeOutcome = "failed" | "timeout_after_success";
 
 export class FakeProvisionerMock extends FakeProvisionerService {
     /** Every client sent, an update's carrying its `clientId`. */
@@ -56,10 +56,10 @@ export class FakeProvisionerMock extends FakeProvisionerService {
     private async scripted<T>(op: "create" | "update", call: () => Promise<T>): Promise<T> {
         const outcome = this.outcomes.shift();
         if (outcome !== undefined && outcome !== "timeout_after_success") {
-            throw new ProvisioningError(outcome, `Fake ${op}: scripted ${outcome}`);
+            throw new Error(`Fake ${op}: scripted ${outcome}`);
         }
         const result = await call();
-        if (outcome === "timeout_after_success") throw new ProvisioningError("failed", `Fake ${op}: scripted timeout after success`);
+        if (outcome === "timeout_after_success") throw new Error(`Fake ${op}: scripted timeout after success`);
         return result;
     }
 }

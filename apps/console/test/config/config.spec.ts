@@ -15,7 +15,6 @@ const MANAGEMENT_ENV: Record<string, string> = {
     AUTH0_MGMT_DOMAIN: "tenant.eu.auth0.com",
     AUTH0_M2M_CLIENT_ID: "m2m-id",
     AUTH0_M2M_CLIENT_SECRET: "m2m-secret",
-    AUTH0_TEMPLATE_CLIENT_ID: "template-client",
 };
 
 describe("configuration", () => {
@@ -74,10 +73,6 @@ describe("configuration", () => {
                 domain: "tenant.eu.auth0.com",
                 m2mClientId: "m2m-id",
                 m2mClientSecret: "m2m-secret",
-                templateClientId: "template-client",
-                retryAfterMs: 1000,
-                maxRetryAfterMs: 10000,
-                timeoutMs: 10000,
             },
         });
         expect(load({ AUTH0_MGMT_DOMAIN: "tenant.eu.auth0.com" }).auth0.management).toBeNull();
