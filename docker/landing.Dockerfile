@@ -12,7 +12,7 @@ RUN pnpm install --frozen-lockfile
 # Check types landing
 RUN --mount=type=secret,id=turbo_token,env=TURBO_TOKEN \
     npx turbo run check-types --filter=landing
-# Build landing
+# Build landing. The base image bundled the near-connect package, whose executor the build copies into public/.
 WORKDIR /project/apps/landing
 RUN pnpm build
 

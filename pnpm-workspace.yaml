@@ -5,6 +5,7 @@ packages:
     - "docs"
     - "packages/auth"
     - "packages/auth0"
+    - "packages/near-connect"
     - "packages/backend/*"
     - "packages/database/*"
     - "packages/frontend/*"
