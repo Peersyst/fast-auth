@@ -8,6 +8,10 @@ const nextConfig = {
     // appears broken on mobile while CSS-only animations still work. Allow the
     // local-network host so the dev server serves its JS to mobile browsers.
     allowedDevOrigins: ["192.168.1.31"],
+    // NEAR Connect fetches NEAR Auth's executor from the dapp's page, on any origin.
+    async headers() {
+        return [{ source: "/near-connect.js", headers: [{ key: "Access-Control-Allow-Origin", value: "*" }] }];
+    },
 };
 
 module.exports = nextConfig;

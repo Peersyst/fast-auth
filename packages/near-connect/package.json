@@ -3,12 +3,16 @@
     "version": "0.0.0",
     "private": true,
     "type": "module",
-    "description": "NEAR Auth wallet for NEAR Connect: the executor script NEAR Connect runs in its sandbox",
+    "description": "NEAR Auth wallet for NEAR Connect: the executor script NEAR Connect runs in its sandbox, served by the landing",
+    "exports": {
+        "./near-connect.js": "./dist/near-connect.js"
+    },
     "scripts": {
         "build": "vite build",
         "clean": "rimraf .turbo dist node_modules",
         "lint": "eslint .",
-        "check-types": "npx tsc --noEmit"
+        "check-types": "npx tsc --noEmit",
+        "bundle": "genesys bundle"
     },
     "devDependencies": {
         "@hot-labs/near-connect": "0.12.0",

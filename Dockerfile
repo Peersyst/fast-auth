@@ -29,4 +29,3 @@ RUN pnpm install --frozen-lockfile
 RUN pnpm run build:packages
 RUN pnpm run lint:packages
 RUN pnpm run test:packages
-RUN npx turbo run lint check-types build --filter=near-connect

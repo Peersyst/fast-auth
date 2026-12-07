@@ -21,7 +21,7 @@ The wallet signs in as the first account the FastNEAR indexer lists for the user
 {
     "id": "near-auth",
     "type": "sandbox",
-    "executor": "<the URL of dist/near-connect.js>",
+    "executor": "https://auth.near.org/near-connect.js",
     "permissions": {
         "storage": true,
         "external": ["nearAuth"],
@@ -42,10 +42,10 @@ The wallet signs in as the first account the FastNEAR indexer lists for the user
 }
 ```
 
-## Building
+## Building and serving
 
 ```sh
 pnpm --filter near-connect build
 ```
 
-It writes `dist/near-connect.js`. Serve it over HTTPS with `Access-Control-Allow-Origin: *` at the URL the manifest's `executor` points to.
+It writes `dist/near-connect.js`. The landing serves it at `https://auth.near.org/near-connect.js`, with `Access-Control-Allow-Origin: *`: its build copies the file into `public/`, so it ships with every landing deploy. `npx turbo run build --filter=landing` builds this package first, and in Docker the base image bundles it.
