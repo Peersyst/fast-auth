@@ -305,6 +305,11 @@ exports.onExecutePostLogin = async (event, api) => {
         return api.access.deny("Signing payload only allowed with signing audience");
     }
     if (!isOnchainAudience) return;
+    // The consent form is the only proof that the user approved what is signed, so only the authorization code flow, which
+    // shows it, may issue a signing token. Refresh tokens, passwords and token exchange would set `fatxn` with no screen.
+    if (event.transaction?.protocol !== "oidc-basic-profile") {
+        return api.access.deny("Signing requires an interactive login");
+    }
 
     // Strip OIDC profile scopes from the issued access token.
     //

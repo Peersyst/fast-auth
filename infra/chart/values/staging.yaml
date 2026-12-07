@@ -157,7 +157,6 @@ console:
             auth0MgmtDomain: AUTH0_MGMT_DOMAIN
             auth0M2mClientId: AUTH0_M2M_CLIENT_ID
             auth0M2mClientSecret: AUTH0_M2M_CLIENT_SECRET
-            auth0TemplateClientId: AUTH0_TEMPLATE_CLIENT_ID
             dbHost: DB_HOST
             dbDatabase: DB_DATABASE
             dbUser: DB_USER

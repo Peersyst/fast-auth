@@ -4,19 +4,8 @@ import { SyncedFields } from "@shared/modules/dapp";
 export type DappClient = SyncedFields & { dappId: string };
 
 export interface IAuth0ProvisionerService {
-    /** Can create the client even when it throws. */
+    /** Creates the dApp's client and returns its id. Can create the client even when it throws. */
     create(client: DappClient): Promise<string>;
+    /** Writes the dApp's fields to its client. */
     update(clientId: string, client: DappClient): Promise<void>;
-}
-
-export type ProvisioningErrorKind = "rejected" | "failed";
-
-export class ProvisioningError extends Error {
-    constructor(
-        readonly kind: ProvisioningErrorKind,
-        message: string,
-    ) {
-        super(message);
-        this.name = "ProvisioningError";
-    }
 }

@@ -76,7 +76,6 @@ cat > /tmp/console-staging.json <<'JSON'
   "AUTH0_MGMT_DOMAIN": "",
   "AUTH0_M2M_CLIENT_ID": "",
   "AUTH0_M2M_CLIENT_SECRET": "",
-  "AUTH0_TEMPLATE_CLIENT_ID": "",
   "DB_HOST": "",
   "DB_DATABASE": "console",
   "DB_USER": "console",

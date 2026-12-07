@@ -71,7 +71,7 @@ to `uuid_generate_v4()`.
 
 ### 3. Set Auth0 up
 
-In the tenant the environment's users sign in on (testnet for staging), three
+In the tenant the environment's users sign in on (testnet for staging), two
 applications:
 
 - **The console's own SPA application.** Its allowed callback URLs, logout URLs
@@ -80,15 +80,23 @@ applications:
   Its client ID is both the API's `AUTH0_CONSOLE_CLIENT_ID` and the bundle's
   `CONSOLE_WEB_AUTH0_CLIENT_ID`.
 - **A machine-to-machine application**, authorized for the Management API with
-  exactly the scopes the console uses: `read:clients`, `create:clients`,
-  `update:clients`, `read:connections` and `update:connections`. It provisions
-  no client secrets, so it needs no `read:client_keys`. Its credentials are
+  only `create:clients` and `update:clients`. Never give it
+  `create:client_grants`: with it, a client can be granted any Management API
+  scope, which makes the credential a tenant admin. Its credentials are
   `AUTH0_M2M_CLIENT_ID` and `AUTH0_M2M_CLIENT_SECRET`. The console caches the
-  M2M token until it expires, so restart it after changing a grant or a scope.
-- **A template application**, `AUTH0_TEMPLATE_CLIENT_ID`. Every client the
-  console provisions for a dApp is created from this one's settings and its
-  enabled connections. It must have at least one connection enabled, or
-  provisioning fails with `The template client ... has no enabled connections`.
+  M2M token until it expires, so restart it after changing a scope.
+
+The console creates each dApp's client with Auth0's defaults plus the SPA
+settings in its code. The client gets no grant, so the signing API
+(`auth0.jwt.fast-auth.testnet` in staging, `auth0.jwt.fast-auth.near` in
+production) must allow user access to every application and deny client
+access: under the API's Application Access settings, or
+`subject_type_authorization` set to `{"user": {"policy": "allow_all"},
+"client": {"policy": "deny_all"}}`. Any application on the tenant can then
+ask for a signing token, and the post-login action still shows the consent
+form for each one: it refuses the signing audience outside the authorization
+code flow. A new client gets the tenant's connections while the tenant enables
+connections for new applications, which is Auth0's default.
 
 `AUTH0_MGMT_DOMAIN` is the tenant's own domain (`<tenant>.<region>.auth0.com`),
 which is not the same as `AUTH0_LOGIN_DOMAIN`, the custom domain users sign in
@@ -109,7 +117,6 @@ cat > /tmp/console-staging.json <<'JSON'
   "AUTH0_MGMT_DOMAIN": "<tenant>.<region>.auth0.com",
   "AUTH0_M2M_CLIENT_ID": "<the M2M application>",
   "AUTH0_M2M_CLIENT_SECRET": "<its secret>",
-  "AUTH0_TEMPLATE_CLIENT_ID": "<the template application>",
   "DB_HOST": "<the shared instance's endpoint>",
   "DB_DATABASE": "console",
   "DB_USER": "console",
