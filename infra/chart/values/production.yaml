@@ -38,12 +38,11 @@ customIssuerGo:
 attester:
     enabled: false
 
-# Off: the chart publishes auth.near.org from whichever release has the landing
-# on, and that is the staging release today. Enabling it here would put a second
-# rule for the same host into the shared ALB group and hand the public domain to
-# a pod that has never served it. Move it deliberately, on its own deployment.
+# Serves auth.near.org, and with it NEAR Auth's NEAR Connect executor. The
+# chart publishes the host from whichever release has the landing on, so
+# staging keeps it off.
 landing:
-    enabled: false
+    enabled: true
     metricsUrl: "https://fast-auth-indexer-api-api-production.up.railway.app/api/public/metrics"
     service:
         port: 3000
@@ -126,4 +125,4 @@ sandboxBroker:
 
 ingress:
     enabled: true
-    certificate: "arn:aws:acm:us-east-1:291847425310:certificate/b183b365-4363-4245-9966-7e990bf7b3d4,arn:aws:acm:us-east-1:291847425310:certificate/3446ab94-39e4-4efe-8b54-e09e15ede9d2,arn:aws:acm:us-east-1:291847425310:certificate/d457cb6d-0b18-438c-b9c2-dda94b78fabf"
+    certificate: "arn:aws:acm:us-east-1:291847425310:certificate/b183b365-4363-4245-9966-7e990bf7b3d4,arn:aws:acm:us-east-1:291847425310:certificate/3446ab94-39e4-4efe-8b54-e09e15ede9d2,arn:aws:acm:us-east-1:291847425310:certificate/d457cb6d-0b18-438c-b9c2-dda94b78fabf,arn:aws:acm:us-east-1:291847425310:certificate/98ea271d-f264-4788-b668-db3f52f8e2c5"
